@@ -226,8 +226,8 @@ The following screenshots demonstrate the main features and user interface of Ca
 ### 3. My Tasks
 ![CampusTrack My Tasks](screenshots/mytasks.png)
 
-### 4. Add Assignment
-![Add Assignment](screenshots/add-task.png)
+### 4. Add Task
+![Add Task](screenshots/add-task.png)
 
 ### 5. Calendar
 ![CampusTrack Calendar](screenshots/mycalendar.png)
