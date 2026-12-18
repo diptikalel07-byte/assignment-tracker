@@ -8,7 +8,38 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+// Basic in-memory login rate limiter
+const loginAttempts = new Map();
+
+function loginRateLimit(req, res, next) {
+  const key = req.ip;
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const maxAttempts = 10;
+
+  let record = loginAttempts.get(key);
+
+  if (!record || now - record.start > windowMs) {
+    record = { start: now, count: 0 };
+  }
+
+  if (record.count >= maxAttempts) {
+    return res.status(429).json({
+      message: "Too many login attempts. Please try again later.",
+    });
+  }
+
+  record.count++;
+  loginAttempts.set(key, record);
+
+  next();
+}
+
 function createToken(userId) {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT configuration is missing.");
+  }
+
   return jwt.sign(
     { userId },
     process.env.JWT_SECRET,
@@ -19,10 +50,12 @@ function createToken(userId) {
 // REGISTER
 router.post("/register", async (req, res) => {
   try {
-    const name = String(req.body.name || "").trim();
-    const phone = String(req.body.phone || "").trim();
-    const email = String(req.body.email || "").trim().toLowerCase();
-    const password = String(req.body.password || "");
+    const body = req.body || {};
+
+    const name = String(body.name || "").trim();
+    const phone = String(body.phone || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
 
     if (!/^[A-Za-z ]{1,16}$/.test(name)) {
       return res.status(400).json({
@@ -36,7 +69,10 @@ router.post("/register", async (req, res) => {
       });
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
       return res.status(400).json({
         message: "Please enter a valid email address.",
       });
@@ -44,6 +80,7 @@ router.post("/register", async (req, res) => {
 
     if (
       password.length < 8 ||
+      password.length > 128 ||
       !/[A-Z]/.test(password) ||
       !/[a-z]/.test(password) ||
       !/\d/.test(password) ||
@@ -73,7 +110,6 @@ router.post("/register", async (req, res) => {
       password: hashedPassword,
     });
 
-    // Registration does not create a login session.
     return res.status(201).json({
       message: "Account created successfully. Please login.",
       user: {
@@ -85,6 +121,8 @@ router.post("/register", async (req, res) => {
     });
 
   } catch (error) {
+    console.error("Registration error:", error.message);
+
     if (error.code === 11000) {
       return res.status(409).json({
         message: "Email or phone number is already registered.",
@@ -92,19 +130,34 @@ router.post("/register", async (req, res) => {
     }
 
     return res.status(500).json({
-      message: error.message,
+      message: "Unable to create account. Please try again.",
     });
   }
 });
 
 // LOGIN
-router.post("/login", async (req, res) => {
+router.post("/login", loginRateLimit, async (req, res) => {
   try {
-    const email = String(req.body.email || "").trim().toLowerCase();
-    const password = String(req.body.password || "");
+    const body = req.body || {};
+
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+
+    if (
+      !email ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !password ||
+      password.length > 128
+    ) {
+      return res.status(400).json({
+        message: "Please enter a valid email and password.",
+      });
+    }
 
     const user = await User.findOne({ email });
 
+    // Use a consistent response for incorrect credentials.
     if (!user) {
       return res.status(401).json({
         message: "Invalid email or password.",
@@ -122,7 +175,6 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Create token only after successful login.
     const token = createToken(user._id.toString());
 
     return res.status(200).json({
@@ -137,8 +189,10 @@ router.post("/login", async (req, res) => {
     });
 
   } catch (error) {
+    console.error("Login error:", error.message);
+
     return res.status(500).json({
-      message: error.message,
+      message: "Unable to login. Please try again.",
     });
   }
 });
@@ -162,8 +216,10 @@ router.get("/me", authMiddleware, async (req, res) => {
     });
 
   } catch (error) {
+    console.error("User session error:", error.message);
+
     return res.status(500).json({
-      message: error.message,
+      message: "Unable to retrieve user information.",
     });
   }
 });

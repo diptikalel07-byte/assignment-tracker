@@ -6,12 +6,17 @@ const API = "http://localhost:5000/api/assignments";
 async function authFetch(url, options = {}) {
   const token = localStorage.getItem("campusTrackToken");
 
+  const headers = {
+    ...(options.headers || {}),
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   return fetch(url, {
     ...options,
-    headers: {
-      ...(options.headers || {}),
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
   });
 }
 
@@ -55,7 +60,6 @@ const getStatus = (task) => {
   return "Pending";
 };
 
-// Safely read JSON responses from the backend
 async function readResponse(response) {
   return response.json().catch(() => ({}));
 }
@@ -84,6 +88,17 @@ function Dashboard({ user, onLogout }) {
 
   const [calendarDate, setCalendarDate] = useState(new Date());
 
+  // Automatically handle expired or invalid login sessions.
+  async function authenticatedFetch(url, options = {}) {
+    const response = await authFetch(url, options);
+
+    if (response.status === 401) {
+      onLogout();
+    }
+
+    return response;
+  }
+
   useEffect(() => {
     fetchTasks();
   }, []);
@@ -94,8 +109,12 @@ function Dashboard({ user, onLogout }) {
       setLoading(true);
       setError("");
 
-      const response = await authFetch(API);
+      const response = await authenticatedFetch(API);
       const data = await readResponse(response);
+
+      if (response.status === 401) {
+        return false;
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -111,9 +130,7 @@ function Dashboard({ user, onLogout }) {
       return true;
     } catch (err) {
       console.error("Fetch Tasks Error:", err);
-      setError(
-        err.message || "Unable to connect to the backend."
-      );
+      setError(err.message || "Unable to connect to the backend.");
       return false;
     } finally {
       setLoading(false);
@@ -162,7 +179,7 @@ function Dashboard({ user, onLogout }) {
     try {
       setSaving(true);
 
-      const response = await authFetch(
+      const response = await authenticatedFetch(
         editingId ? `${API}/${editingId}` : API,
         {
           method: editingId ? "PUT" : "POST",
@@ -174,6 +191,10 @@ function Dashboard({ user, onLogout }) {
       );
 
       const result = await readResponse(response);
+
+      if (response.status === 401) {
+        return;
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -218,7 +239,7 @@ function Dashboard({ user, onLogout }) {
     setActiveView("add");
   }
 
-  // DELETE: Delete task
+  // DELETE: Delete a task
   async function deleteTask(id) {
     const confirmed = window.confirm(
       "Are you sure you want to delete this task?"
@@ -230,16 +251,18 @@ function Dashboard({ user, onLogout }) {
     setSuccess("");
 
     try {
-      const response = await authFetch(`${API}/${id}`, {
+      const response = await authenticatedFetch(`${API}/${id}`, {
         method: "DELETE",
       });
 
       const result = await readResponse(response);
 
+      if (response.status === 401) {
+        return;
+      }
+
       if (!response.ok) {
-        throw new Error(
-          result.message || "Could not delete task."
-        );
+        throw new Error(result.message || "Could not delete task.");
       }
 
       setTasks((previous) =>
@@ -259,7 +282,7 @@ function Dashboard({ user, onLogout }) {
     setSuccess("");
 
     try {
-      const response = await authFetch(`${API}/${task._id}`, {
+      const response = await authenticatedFetch(`${API}/${task._id}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -276,10 +299,12 @@ function Dashboard({ user, onLogout }) {
 
       const result = await readResponse(response);
 
+      if (response.status === 401) {
+        return;
+      }
+
       if (!response.ok) {
-        throw new Error(
-          result.message || "Could not update task."
-        );
+        throw new Error(result.message || "Could not update task.");
       }
 
       const loaded = await fetchTasks();
@@ -297,7 +322,7 @@ function Dashboard({ user, onLogout }) {
 
   // Search, filter and sort tasks
   const filteredTasks = useMemo(() => {
-        let result = [...tasks];
+    let result = [...tasks];
 
     if (search.trim()) {
       const query = search.toLowerCase();
@@ -522,7 +547,6 @@ function Dashboard({ user, onLogout }) {
 
   return (
     <div className="app-layout">
-      {/* SIDEBAR */}
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-icon">C</div>
@@ -614,7 +638,6 @@ function Dashboard({ user, onLogout }) {
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
       <main className="main-content">
         <header className="topbar">
           <div>
@@ -648,7 +671,6 @@ function Dashboard({ user, onLogout }) {
           </div>
         )}
 
-        {/* DASHBOARD */}
         {activeView === "dashboard" && (
           <>
             <section className="welcome-panel">
@@ -785,7 +807,7 @@ function Dashboard({ user, onLogout }) {
             </section>
           </>
         )}
-        {/* MY TASKS */}
+
         {activeView === "tasks" && (
           <section className="panel">
             <div className="section-heading">
@@ -872,7 +894,6 @@ function Dashboard({ user, onLogout }) {
           </section>
         )}
 
-        {/* ADD / EDIT TASK */}
         {activeView === "add" && (
           <section className="panel form-panel">
             <div className="section-heading">
@@ -989,7 +1010,6 @@ function Dashboard({ user, onLogout }) {
           </section>
         )}
 
-        {/* CALENDAR */}
         {activeView === "calendar" && (
           <section className="panel calendar-panel">
             <div className="section-heading">
@@ -1084,7 +1104,6 @@ function Dashboard({ user, onLogout }) {
           </section>
         )}
 
-        {/* ANALYTICS */}
         {activeView === "analytics" && (
           <>
             <section className="stats-grid">
