@@ -213,7 +213,7 @@ I used Code0 to understand and review my application rather than relying on it t
 The main application features have been implemented and the core workflows have been manually tested.
 
 
-## Screenshots
+## screenshots
 
 The following screenshots demonstrate the main features and user interface of CampusTrack.
 
