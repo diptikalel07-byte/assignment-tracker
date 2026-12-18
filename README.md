@@ -213,24 +213,24 @@ I used Code0 to understand and review my application rather than relying on it t
 The main application features have been implemented and the core workflows have been manually tested.
 
 
-## screenshots
+## Screenshots
 
 The following screenshots demonstrate the main features and user interface of CampusTrack.
 
 ### 1. Login Page
-![CampusTrack Login](screenshots/login.png)
+![CampusTrack Login](Screenshots/login.png)
 
 ### 2. Dashboard
-![CampusTrack Dashboard](screenshots/dashboard.png)
+![CampusTrack Dashboard](Screenshots/dashboard.png)
 
 ### 3. My Tasks
-![CampusTrack My Tasks](screenshots/mytasks.png)
+![CampusTrack My Tasks](Screenshots/mytasks.png)
 
 ### 4. Add Task
-![Add Task](screenshots/add-task.png)
+![CampusTrack Add Task](Screenshots/add-task.png)
 
 ### 5. Calendar
-![CampusTrack Calendar](screenshots/mycalendar.png)
+![CampusTrack Calendar](Screenshots/mycalendar.png)
 
 ## Author
 
